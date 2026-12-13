@@ -20,7 +20,13 @@
 <section class="card"><div class="section-title"><i>Σ</i><div><h2>Resumen total</h2><p>Se suman todos los periodos añadidos y se aplica el redondeo al total generado.</p></div></div><div class="breakdown" id="summary"></div></section>
 <section class="card payment-card">
  <div class="section-title"><i>€</i><div><h2>Cálculo del pago de vacaciones no disfrutadas</h2><p>Importes de 2026 y coeficiente 1,6 establecido por sentencia.</p></div></div>
+ <div class="payment-mode" role="group" aria-label="Modalidad de cálculo del pago">
+  <button type="button" class="mode-button active" id="periodModeBtn" aria-pressed="true">CALCULAR DESDE PERIODOS</button>
+  <button type="button" class="mode-button" id="manualModeBtn" aria-pressed="false">SOLO CALCULAR PAGO</button>
+ </div>
+ <p class="mode-description" id="modeDescription">Se utilizarán automáticamente las vacaciones pendientes calculadas en los periodos anteriores.</p>
  <div class="payment-grid">
+  <label id="manualDaysWrap" hidden>Vacaciones pendientes (días)<input id="manualDays" type="number" min="0" step="0.01" placeholder="Introduce los días pendientes" inputmode="decimal"></label>
   <label>Tiempo en la empresa<select id="seniority"><option value="lt1">Menos de 1 año</option><option value="lt2">Menos de 2 años</option><option value="gt2">Más de 2 años</option><option value="gt5">Más de 5 años</option></select></label>
   <label>Turno<select id="paymentShift"><option value="x1">X1</option><option value="x2">X2</option><option value="x3">X3</option><option value="x4">X4</option><option value="x5">X5</option><option value="x6">X6</option><option value="x7">X7</option><option value="x8">X8</option><option value="x9" selected>X9</option><option value="x10">X10</option></select></label>
   <label>¿Tiene reducción de jornada?<select id="hasReduction"><option value="no" selected>No</option><option value="yes">Sí</option></select></label>
@@ -28,7 +34,7 @@
   <label id="turnPercentWrap">Porcentaje asociado al turno<input id="turnPercent" type="text" readonly value="67,5 %"></label>
  </div>
  <div class="payment-result" id="paymentResult" aria-live="polite"></div>
- <p class="payment-note">El cálculo toma los días pendientes del resumen total, aplica el coeficiente 1,6 y utiliza la cuantía diaria de 2026 correspondiente a la antigüedad y al porcentaje de jornada.</p>
+ <p class="payment-note">El cálculo aplica el coeficiente 1,6 y utiliza la cuantía diaria de 2026 correspondiente a la antigüedad y al porcentaje de jornada. En la modalidad por periodos toma automáticamente los días pendientes del resumen; en la modalidad manual utiliza los días que introduzcas aquí.</p>
 </section>
 <footer>Calculadora orientativa basada en los días anuales de vacaciones por turno del Excel facilitado. Comprueba el resultado con el convenio aplicable.</footer>
 </main><script src="script.js"></script>
