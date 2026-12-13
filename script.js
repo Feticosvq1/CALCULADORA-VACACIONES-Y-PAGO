@@ -6,6 +6,7 @@ const $=id=>document.getElementById(id);
 const fmt=n=>new Intl.NumberFormat('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2}).format(n);
 const money=n=>new Intl.NumberFormat('es-ES',{style:'currency',currency:'EUR'}).format(n);
 let nextId=1;
+let paymentMode='periods';
 function makePeriod(){
  const id=nextId++;
  return `<section class="card period-card" data-id="${id}"><div class="period-head"><div><span class="period-label">PERIODO</span><h2>Datos del contrato</h2></div><button type="button" class="remove-button" data-remove="${id}" aria-label="Eliminar periodo">Eliminar periodo ✕</button></div><div class="grid">
@@ -52,6 +53,19 @@ function calculate(){
  currentPayment={valid,remaining};
  calculatePayment();
 }
+function setPaymentMode(mode){
+ paymentMode=mode;
+ const manual=mode==='manual';
+ $('manualDaysWrap').hidden=!manual;
+ $('periodModeBtn').classList.toggle('active',!manual);
+ $('manualModeBtn').classList.toggle('active',manual);
+ $('periodModeBtn').setAttribute('aria-pressed',String(!manual));
+ $('manualModeBtn').setAttribute('aria-pressed',String(manual));
+ $('modeDescription').textContent=manual
+  ?'Introduce directamente los días de vacaciones pendientes. No es necesario rellenar ni utilizar los periodos de contrato.'
+  :'Se utilizarán automáticamente las vacaciones pendientes calculadas en los periodos anteriores.';
+ calculatePayment();
+}
 function calculatePayment(){
  const shift=$('paymentShift').value, reduction=$('hasReduction').value==='yes';
  const manual=Number($('manualPercent').value);
@@ -60,14 +74,23 @@ function calculatePayment(){
  $('turnPercentWrap').hidden=reduction;
  $('turnPercent').value=fmt(turnFactor[shift]*100)+' %';
  const result=$('paymentResult');
- if(!currentPayment.valid){result.innerHTML='<div class="payment-total">Importe pendiente de calcular</div><p>Corrige las fechas de los periodos para obtener el importe.</p>';return;}
+ let pendingDays;
+ if(paymentMode==='manual'){
+  const raw=$('manualDays').value.trim();
+  if(raw===''){result.innerHTML='<div class="payment-total">Introduce los días pendientes</div><p>Escribe cuántos días de vacaciones no has disfrutado.</p>';return;}
+  pendingDays=Number(raw);
+  if(!Number.isFinite(pendingDays)||pendingDays<0){result.innerHTML='<div class="error">Introduce un número de días válido, igual o superior a cero.</div>';return;}
+ }else{
+  if(!currentPayment.valid){result.innerHTML='<div class="payment-total">Importe pendiente de calcular</div><p>Corrige las fechas de los periodos para obtener el importe, o selecciona «Solo calcular pago» para introducir los días manualmente.</p>';return;}
+  pendingDays=currentPayment.remaining;
+ }
  if(reduction&&(!Number.isFinite(manual)||manual<0||manual>100)){
   result.innerHTML='<div class="error">Introduce un porcentaje de jornada entre 0 y 100.</div>';return;
  }
  const seniority=$('seniority').value, daily=daily2026[seniority]*factor;
- const adjustedDays=currentPayment.remaining*1.6;
+ const adjustedDays=pendingDays*1.6;
  const total=daily*adjustedDays;
- result.innerHTML=`<div class="payment-lines"><div><span>Vacaciones pendientes</span><b>${currentPayment.remaining} días</b></div><div><span>Aplicación del coeficiente 1,6</span><b>${fmt(adjustedDays)} días</b></div><div><span>Cuantía diaria 2026 (${seniorityLabels[seniority]})</span><b>${money(daily)}</b></div><div><span>Porcentaje de jornada aplicado</span><b>${fmt(factor*100)} %</b></div></div><div class="payment-total"><span>IMPORTE TOTAL A PERCIBIR</span><strong>${money(total)}</strong></div>`;
+ result.innerHTML=`<div class="payment-lines"><div><span>Vacaciones pendientes</span><b>${fmt(pendingDays)} días</b></div><div><span>Aplicación del coeficiente 1,6</span><b>${fmt(adjustedDays)} días</b></div><div><span>Cuantía diaria 2026 (${seniorityLabels[seniority]})</span><b>${money(daily)}</b></div><div><span>Porcentaje de jornada aplicado</span><b>${fmt(factor*100)} %</b></div></div><div class="payment-total"><span>IMPORTE TOTAL A PERCIBIR</span><strong>${money(total)}</strong></div>`;
 }
 function appendPeriod(){
  $('periods').insertAdjacentHTML('beforeend',makePeriod());
@@ -79,6 +102,9 @@ function bindCard(card){
  card.querySelectorAll('input,select').forEach(el=>{el.addEventListener('input',calculate);el.addEventListener('change',calculate);});
  card.querySelector('[data-remove]').addEventListener('click',()=>{if(cards().length<=1)return;card.remove();renumber();calculate();});
 }
+$('periodModeBtn').addEventListener('click',()=>setPaymentMode('periods'));
+$('manualModeBtn').addEventListener('click',()=>setPaymentMode('manual'));
+$('manualDays').addEventListener('input',calculatePayment);
 ['seniority','paymentShift','hasReduction','manualPercent'].forEach(id=>$(id).addEventListener('input',calculatePayment));
 ['seniority','paymentShift','hasReduction'].forEach(id=>$(id).addEventListener('change',calculatePayment));
 document.getElementById('addPeriodBtn').addEventListener('click',appendPeriod);
