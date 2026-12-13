@@ -1,6 +1,10 @@
 const annual={x1:22,x2:22,x3:22,x4:22,x5:22,x6:18,x7:22,x8:18,x9:15,x10:22};
+const turnFactor={x1:1,x2:1,x3:1,x4:1,x5:0.917,x6:0.85,x7:0.8,x8:0.6125,x9:0.675,x10:0.9225};
+const daily2026={lt1:20146.8/360,lt2:20146.8/360,gt2:20146.8/360,gt5:21096.84/360};
+const seniorityLabels={lt1:'Menos de 1 año',lt2:'Menos de 2 años',gt2:'Más de 2 años',gt5:'Más de 5 años'};
 const $=id=>document.getElementById(id);
 const fmt=n=>new Intl.NumberFormat('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2}).format(n);
+const money=n=>new Intl.NumberFormat('es-ES',{style:'currency',currency:'EUR'}).format(n);
 let nextId=1;
 function makePeriod(){
  const id=nextId++;
@@ -39,11 +43,31 @@ function periodData(card){
  result.innerHTML=[['Días naturales del periodo (incluidos inicio y fin)',String(days)],['Vacaciones anuales asignadas',annual[shift]+' días'],['Vacaciones generadas',fmt(accrued)+' días'],['Redondeo del periodo',rounded+' días'],['Vacaciones disfrutadas',taken+' días'],['Resto del periodo',remaining+' días']].map(([a,b])=>`<div class="row"><span>${a}</span><b>${b}</b></div>`).join('');
  return {valid:true,accrued,taken,rounded,remaining,shift,start,end,days};
 }
+let currentPayment={valid:false,remaining:0};
 function calculate(){
  const data=cards().map(periodData), valid=data.length>0&&data.every(x=>x.valid);
  const accrued=data.reduce((s,x)=>s+x.accrued,0),taken=data.reduce((s,x)=>s+x.taken,0),rounded=Math.round(accrued),remaining=Math.round(accrued-taken);
  $('totalEarned').textContent=fmt(accrued)+' días';$('totalRounded').textContent=rounded+' días';$('totalTaken').textContent=taken+' días';$('totalRest').textContent=valid?remaining+' días':'Revisa las fechas';
  $('summary').innerHTML=[['Periodos incluidos',String(data.length)],['Vacaciones generadas (suma de periodos)',fmt(accrued)+' días'],['Vacaciones redondeadas del total',rounded+' días'],['Días disfrutados (suma de periodos)',taken+' días'],['RESTO PENDIENTE TOTAL',valid?remaining+' días':'No disponible hasta corregir las fechas']].map(([a,b])=>`<div class="row"><span>${a}</span><b>${b}</b></div>`).join('');
+ currentPayment={valid,remaining};
+ calculatePayment();
+}
+function calculatePayment(){
+ const shift=$('paymentShift').value, reduction=$('hasReduction').value==='yes';
+ const manual=Number($('manualPercent').value);
+ const factor=reduction?manual/100:turnFactor[shift];
+ $('manualPercentWrap').hidden=!reduction;
+ $('turnPercentWrap').hidden=reduction;
+ $('turnPercent').value=fmt(turnFactor[shift]*100)+' %';
+ const result=$('paymentResult');
+ if(!currentPayment.valid){result.innerHTML='<div class="payment-total">Importe pendiente de calcular</div><p>Corrige las fechas de los periodos para obtener el importe.</p>';return;}
+ if(reduction&&(!Number.isFinite(manual)||manual<0||manual>100)){
+  result.innerHTML='<div class="error">Introduce un porcentaje de jornada entre 0 y 100.</div>';return;
+ }
+ const seniority=$('seniority').value, daily=daily2026[seniority]*factor;
+ const adjustedDays=currentPayment.remaining*1.6;
+ const total=daily*adjustedDays;
+ result.innerHTML=`<div class="payment-lines"><div><span>Vacaciones pendientes</span><b>${currentPayment.remaining} días</b></div><div><span>Aplicación del coeficiente 1,6</span><b>${fmt(adjustedDays)} días</b></div><div><span>Cuantía diaria 2026 (${seniorityLabels[seniority]})</span><b>${money(daily)}</b></div><div><span>Porcentaje de jornada aplicado</span><b>${fmt(factor*100)} %</b></div></div><div class="payment-total"><span>IMPORTE TOTAL A PERCIBIR</span><strong>${money(total)}</strong></div>`;
 }
 function appendPeriod(){
  $('periods').insertAdjacentHTML('beforeend',makePeriod());
@@ -55,5 +79,7 @@ function bindCard(card){
  card.querySelectorAll('input,select').forEach(el=>{el.addEventListener('input',calculate);el.addEventListener('change',calculate);});
  card.querySelector('[data-remove]').addEventListener('click',()=>{if(cards().length<=1)return;card.remove();renumber();calculate();});
 }
+['seniority','paymentShift','hasReduction','manualPercent'].forEach(id=>$(id).addEventListener('input',calculatePayment));
+['seniority','paymentShift','hasReduction'].forEach(id=>$(id).addEventListener('change',calculatePayment));
 document.getElementById('addPeriodBtn').addEventListener('click',appendPeriod);
 appendPeriod();
